@@ -92,7 +92,9 @@ async function cartesia(text:string, role?:string):Promise<AudioResult> {
 async function assembly(text:string, role?:string, language='english'):Promise<AudioResult> {
   const key=(process.env.ASSEMBLYAI_API_KEY||'').trim();if(!key)throw new Error('ASSEMBLYAI_API_KEY not configured');
   const voice=assemblyVoice(role),parts:Buffer[]=[];
-  for(const input of chunks(text,4800)) parts.push(await requestAudio(ASSEMBLYAI_URL,{Authorization:key},{text:input,voice_id:voice,language:language||'english',container:'wav',stream:false},'AssemblyAI TTS'));
+  const languageName:Record<string,string>={en:'english',es:'spanish',de:'german',fr:'french',it:'italian',pt:'portuguese',hi:'hindi',ar:'arabic',ja:'japanese',ko:'korean',zh:'chinese',ur:'urdu',nl:'dutch',sv:'swedish',ru:'russian',da:'danish',vi:'vietnamese',tr:'turkish',he:'hebrew',fi:'finnish',no:'norwegian',ro:'romanian',ca:'catalan',af:'afrikaans'};
+  const assemblyLanguage=languageName[language.toLowerCase()]||language||'english';
+  for(const input of chunks(text,4800)) parts.push(await requestAudio(ASSEMBLYAI_URL,{Authorization:key},{text:input,voice_id:voice,language:assemblyLanguage,container:'wav',stream:false},'AssemblyAI TTS'));
   return {audioBase64:wavParts(parts).toString('base64'),mimeType:'audio/wav',voiceId:voice,provider:'assemblyai-tts'};
 }
 
