@@ -1,0 +1,6 @@
+{
+  "name": "BlockStage Studio",
+  "description": "Browser-based Roblox-style 3D horror animation studio with AI direction, FreeTTS audio-first timing blueprints, modular preset library, manual scene editing, and vertical 9:16 video export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
