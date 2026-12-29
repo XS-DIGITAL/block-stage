@@ -5,6 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
 import { synthesizeStudioTTSSegment } from './server/studioTts';
+import { FACELESS_SHORT_STYLES } from './server/facelessShorts';
 import {
   enforceCameraFramingAndCues,
   normalizeStoryTiming,
@@ -784,6 +785,14 @@ ${JSON.stringify(presetList)}
       console.error('Auto-produce API error:', message);
       res.status(500).json({ error: message });
     }
+  });
+
+  app.get('/api/faceless-shorts/styles', (_req, res) => {
+    res.json({
+      styles: FACELESS_SHORT_STYLES,
+      defaultStyle: 'night-file',
+      renderer: 'blockstage-3d',
+    });
   });
 
   app.post('/api/tts/generate', async (req, res) => {
