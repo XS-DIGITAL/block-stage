@@ -4,9 +4,7 @@ This branch adds the first integration layer for the Faceless Shorts production 
 
 ## Visual style registry
 
-The six style definitions are available from:
-
-`GET /api/faceless-shorts/styles`
+The six style definitions are available from `GET /api/faceless-shorts/styles`:
 
 - `deep-dive` — cinematic 3D science/body explainers
 - `night-file` — dark 3D mystery and case-file storytelling
@@ -15,28 +13,33 @@ The six style definitions are available from:
 - `paper-atlas` — cut-paper historical storytelling
 - `tall-tale` — comedic cartoon characters in a sunny 3D world
 
-The registry supplies direction, pacing ranges, caption guidance and sound guidance. It intentionally does not replace BlockStage's current renderer with six separate applications. Styles should be mapped onto the existing scene/actor/camera system and exported through the current video workflow.
-
 ## Narration provider order
 
-The studio narration endpoint `POST /api/tts/generate` now uses:
+`POST /api/tts/generate` uses this provider order:
 
-1. **Groq Orpheus** when `GROQ_API_KEY` is configured.
-2. **Existing xAI Grok TTS** when Orpheus is unavailable or not configured and `XAI_API_KEY` (or `GROK_API_KEY`) is configured.
+1. **Groq Orpheus** — primary, when `GROQ_API_KEY` is configured.
+2. **Cartesia Sonic 3.6** — first fallback, when one or more Cartesia keys are configured. It rotates through up to ten keys if a request fails, times out, or returns invalid/empty audio.
+3. **AssemblyAI TTS** — final fallback, when `ASSEMBLYAI_API_KEY` is configured.
 
-Orpheus uses `canopylabs/orpheus-v1-english`, supports the six documented English voices (Autumn, Diana, Hannah, Austin, Daniel and Troy), and accepts vocal direction tags. Its input limit is 200 characters, so narration is split at sentence/word boundaries and WAV chunks are joined into one valid WAV stream before being returned.
+**xAI/Grok TTS is not used by this pipeline.** There is no Grok fallback.
 
-Existing BlockStage voice-role IDs are mapped to Orpheus voices so current character casting remains compatible. The Grok provider remains available as a fallback.
+Groq Orpheus supports the six voices Autumn, Diana, Hannah, Austin, Daniel and Troy. Long narration is split into safe-sized chunks and WAV chunks are joined before returning. Cartesia uses Sonic 3.6 and supports role-specific voice IDs. AssemblyAI uses its HTTP TTS endpoint and can also be configured with role-specific voice IDs.
 
-## Environment
+## Server-side environment variables
 
-Configure one or both server-side secrets:
+Required only for providers you want enabled:
 
-- `GROQ_API_KEY` — preferred Orpheus narration.
-- `XAI_API_KEY` or `GROK_API_KEY` — fallback to the existing Grok TTS integration.
+- `GROQ_API_KEY` — primary Orpheus provider.
+- `CARTESIA_API_KEY_1` through `CARTESIA_API_KEY_10` — Cartesia key rotation.
+- `CARTESIA_API_KEY` — legacy/single-key Cartesia configuration.
+- `CARTESIA_MODEL_ID` — optional; defaults to `sonic-3.6`.
+- `CARTESIA_VOICE_ID` — optional default voice; role-specific overrides use `CARTESIA_VOICE_ID_<ROLE>`.
+- `ASSEMBLYAI_API_KEY` — AssemblyAI TTS fallback.
+- `ASSEMBLYAI_TTS_URL` — optional endpoint override; defaults to the US endpoint.
+- `ASSEMBLYAI_VOICE_ID` — optional default voice; role-specific overrides use `ASSEMBLYAI_VOICE_ID_<ROLE>`.
 
-Never expose these keys to browser code.
+Keep all provider keys on the server. Never expose them to browser code.
 
-## Scope note
+## Architecture note
 
-The uploaded skill includes independent local rendering projects, Kokoro/Whisper model downloads, and a headless Chrome + FFmpeg pipeline. Those components are not copied wholesale because BlockStage already has its own browser-based Three.js renderer, timeline, audio engine, and export flow. The visual language is being adapted to that architecture rather than introducing a parallel renderer that would fragment projects.
+The uploaded skill includes independent local rendering projects, model downloads, and a headless Chrome + FFmpeg pipeline. Those components are not copied wholesale because BlockStage already has its own browser-based 3D renderer, timeline, audio engine, and export flow. The visual language is being adapted to that architecture rather than introducing a parallel renderer.
