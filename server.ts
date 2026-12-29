@@ -4,7 +4,8 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
-import { getGrokApiKey, synthesizeGrokTTSSegment } from './server/grokTts';
+import { synthesizeStudioTTSSegment } from './server/studioTts';
+import { FACELESS_SHORT_STYLES } from './server/facelessShorts';
 import {
   enforceCameraFramingAndCues,
   normalizeStoryTiming,
@@ -786,39 +787,45 @@ ${JSON.stringify(presetList)}
     }
   });
 
+  app.get('/api/faceless-shorts/styles', (_req, res) => {
+    res.json({
+      styles: FACELESS_SHORT_STYLES,
+      defaultStyle: 'night-file',
+      renderer: 'blockstage-3d',
+    });
+  });
+
   app.post('/api/tts/generate', async (req, res) => {
     try {
       const { text, voice, language, segments } = req.body ?? {};
-      const xaiApiKey = getGrokApiKey();
-      if (!xaiApiKey) {
-        res.status(400).json({
-          error:
-            'XAI_API_KEY is not configured. Add your xAI Grok API key as XAI_API_KEY in the AI Studio Secrets panel.',
-        });
-        return;
-      }
 
-      // Multi-voice per-scene batch mode using xAI Grok TTS (https://api.x.ai/v1/tts)
+      // Groq Orpheus is the preferred expressive narration engine. The existing
+      // xAI Grok TTS integration remains the automatic fallback.
+      const synthesize = async (input: string, selectedVoice?: string, lang?: string) =>
+        synthesizeStudioTTSSegment(input, selectedVoice, lang || language || 'en');
+
       if (Array.isArray(segments) && segments.length > 0) {
         const results: Array<{
           sceneId: string;
           audioBase64: string;
           mimeType: string;
           voiceId: string;
+          provider: string;
         }> = [];
+
         for (const seg of segments) {
           if (!seg || typeof seg.text !== 'string' || !seg.text.trim()) continue;
-          const out = await synthesizeGrokTTSSegment(
+          const out = await synthesize(
             seg.text.trim(),
             seg.voice || seg.voiceRole || voice,
-            seg.language || language || 'en',
-            xaiApiKey
+            seg.language || language || 'en'
           );
           results.push({
             sceneId: String(seg.sceneId || ''),
             audioBase64: out.audioBase64,
             mimeType: out.mimeType,
             voiceId: out.voiceId,
+            provider: out.provider,
           });
         }
 
@@ -829,32 +836,28 @@ ${JSON.stringify(presetList)}
 
         res.json({
           segments: results,
-          provider: 'grok-tts',
+          provider: results.every((item) => item.provider === results[0].provider)
+            ? results[0].provider
+            : 'multi-provider-fallback',
         });
         return;
       }
 
-      // Single monolithic track mode
       if (!text || typeof text !== 'string') {
         res.status(400).json({ error: 'Narration text or segments array is required.' });
         return;
       }
 
-      const out = await synthesizeGrokTTSSegment(
-        text,
-        voice,
-        language || 'en',
-        xaiApiKey
-      );
+      const out = await synthesize(text, voice, language || 'en');
       res.json({
         audioBase64: out.audioBase64,
         mimeType: out.mimeType,
         voiceId: out.voiceId,
-        provider: 'grok-tts',
+        provider: out.provider,
       });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Grok TTS generation failed.';
-      console.error('Grok TTS API error:', message);
+      const message = err instanceof Error ? err.message : 'Narration generation failed.';
+      console.error('Studio TTS API error:', message);
       res.status(500).json({ error: message });
     }
   });
